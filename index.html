@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="QorePulse" />
+  <meta name="theme-color" content="#05070a" />
+  <title>QorePulse — Recovery & Strain</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            bg: '#05070a',
+            card: '#0e1319',
+            border: '#1c2430',
+            peak: '#10b981',
+            mod: '#f59e0b',
+            warn: '#f97316',
+            crit: '#ef4444',
+            strain: '#3b82f6'
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #05070a;
+      color: #f3f4f6;
+      -webkit-tap-highlight-color: transparent;
+      padding-top: max(env(safe-area-inset-top), 12px);
+      padding-bottom: max(env(safe-area-inset-bottom), 24px);
+    }
+    .ring-transition {
+      transition: stroke-dashoffset 0.8s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.4s ease;
+    }
+    @keyframes pulseRed {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.45); border-color: rgba(239, 68, 68, 0.9); }
+      50% { box-shadow: 0 0 24px 2px rgba(239, 68, 68, 0.25); border-color: rgba(239, 68, 68, 0.4); }
+    }
+    .pulse-critical {
+      animation: pulseRed 2s infinite;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0b0f14; }
+    ::-webkit-scrollbar-thumb { background: #263140; border-radius: 999px; }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: #1c2430;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #3b82f6;
+      cursor: pointer;
+      border: 2px solid #05070a;
+      box-shadow: 0 0 8px rgba(59, 130, 246, 0.6);
+    }
+  </style>
+</head>
+<body class="font-sans antialiased min-h-screen px-4">
+  <div class="max-w-md mx-auto space-y-5">
+
+    <!-- Header -->
+    <header class="flex items-center justify-between pt-2">
+      <div>
+        <h1 class="text-2xl font-extrabold tracking-tight text-white">Qore<span class="text-peak">Pulse</span></h1>
+        <p class="text-xs text-gray-400">Pebble Qore 2 Companion</p>
+      </div>
+      <div id="dateDisplay" class="text-xs font-medium text-gray-400 bg-card border border-border px-3 py-1.5 rounded-full"></div>
+    </header>
+
+    <!-- Overtraining Warning Banner -->
+    <div id="warningBanner" class="hidden rounded-2xl bg-card border border-crit p-3.5 text-sm pulse-critical">
+      <div class="flex items-start gap-2.5">
+        <span class="text-crit font-bold text-base">!</span>
+        <div>
+          <p class="font-semibold text-crit">High Strain Warning</p>
+          <p id="warningText" class="text-xs text-gray-300 mt-0.5">Your recent load is elevated. Consider lighter activity or extra rest today.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Gauges Row -->
+    <section class="grid grid-cols-2 gap-3.5">
+      <!-- Recovery Ring -->
+      <div class="bg-card border border-border rounded-3xl p-4 flex flex-col items-center">
+        <span class="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-2">Recovery</span>
+        <div class="relative w-28 h-28 flex items-center justify-center">
+          <svg class="w-full h-full -rotate-90" viewBox="0 0 100 100">
+            <circle cx="50" cy="50" r="42" stroke="#1c2430" stroke-width="9" fill="none" />
+            <circle id="recoveryRing" cx="50" cy="50" r="42" stroke="#10b981" stroke-width="9" stroke-linecap="round" fill="none"
+              stroke-dasharray="263.89" stroke-dashoffset="0" class="ring-transition" />
+          </svg>
+          <div class="absolute inset-0 flex flex-col items-center justify-center">
+            <span id="recoveryScore" class="text-2xl font-extrabold text-white">100%</span>
+            <span id="recoveryLabel" class="text-[10px] font-semibold uppercase text-peak">Peak</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Daily Strain Ring -->
+      <div class="bg-card border border-border rounded-3xl p-4 flex flex-col items-center">
+        <span class="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-2">Day Strain</span>
+        <div class="relative w-28 h-28 flex items-center justify-center">
+          <svg class="w-full h-full -rotate-90" viewBox="0 0 100 100">
+            <circle cx="50" cy="50" r="42" stroke="#1c2430" stroke-width="9" fill="none" />
+            <circle id="strainRing" cx="50" cy="50" r="42" stroke="#3b82f6" stroke-width="9" stroke-linecap="round" fill="none"
+              stroke-dasharray="263.89" stroke-dashoffset="263.89" class="ring-transition" />
+          </svg>
+          <div class="absolute inset-0 flex flex-col items-center justify-center">
+            <span id="strainScore" class="text-2xl font-extrabold text-white">0.0</span>
+            <span class="text-[10px] font-semibold uppercase text-gray-400">/ 21.0</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RPE-Based Rest Timer -->
+    <section class="bg-card border border-border rounded-3xl p-4 flex items-center justify-between">
+      <div>
+        <p class="text-xs font-semibold uppercase tracking-wider text-gray-400">Rest Timer</p>
+        <p id="timerDisplay" class="text-3xl font-extrabold text-white tabular-nums mt-0.5">01:30</p>
+        <p id="timerHint" class="text-[11px] text-gray-400">Auto-set from RPE (5)</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="timerToggleBtn" type="button"
+          class="bg-strain hover:bg-blue-600 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition">
+          Start
+        </button>
+        <button id="timerResetBtn" type="button"
+          class="bg-border hover:bg-gray-700 text-gray-200 text-xs font-semibold px-3 py-2.5 rounded-xl transition">
+          Reset
+        </button>
+      </div>
+    </section>
+
+    <!-- Log Workout Form -->
+    <section class="bg-card border border-border rounded-3xl p-4 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold text-white">Log Activity</h2>
+        <span class="text-[11px] text-gray-400">130+ sports</span>
+      </div>
+
+      <div>
+        <label for="sportSelect" class="block text-xs text-gray-400 mb-1.5">Sport / Activity</label>
+        <select id="sportSelect"
+          class="w-full bg-bg border border-border text-white text-sm rounded-xl px-3 py-2.5 focus:outline-none focus:border-strain">
+        </select>
+      </div>
+
+      <div>
+        <div class="flex justify-between text-xs mb-1.5">
+          <span class="text-gray-400">Duration</span>
+          <span id="durationVal" class="font-bold text-white">45 min</span>
+        </div>
+        <input id="durationInput" type="range" min="5" max="180" step="5" value="45" />
+      </div>
+
+      <div>
+        <div class="flex justify-between text-xs mb-1.5">
+          <span class="text-gray-400">RPE (Exertion 1–10)</span>
+          <span id="rpeVal" class="font-bold text-strain">5 — Moderate</span>
+        </div>
+        <input id="rpeInput" type="range" min="1" max="10" step="1" value="5" />
+      </div>
+
+      <button id="logBtn" type="button"
+        class="w-full bg-peak hover:bg-emerald-600 text-bg font-extrabold text-sm py-3 rounded-xl transition active:scale-[0.98]">
+        + Log Workout
+      </button>
+    </section>
+
+    <!-- 7-Day Trend Chart -->
+    <section class="bg-card border border-border rounded-3xl p-4">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-sm font-bold text-white">7-Day Strain Trend</h2>
+        <span class="text-[11px] text-gray-400">Daily Load</span>
+      </div>
+      <div class="h-44">
+        <canvas id="trendChart"></canvas>
+      </div>
+    </section>
+
+    <!-- Recent Workouts -->
+    <section class="bg-card border border-border rounded-3xl p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold text-white">Recent Logs</h2>
+        <button id="clearAllBtn" type="button" class="text-[11px] text-gray-400 hover:text-crit transition">
+          Clear All
+        </button>
+      </div>
+      <div id="workoutList" class="space-y-2.5 max-h-64 overflow-y-auto pr-1"></div>
+    </section>
+
+  </div>
+
+  <script>
+    const SPORTS = [
+      "Running", "Trail Running", "Treadmill", "Sprinting", "Track & Field", "Walking", "Power Walking", "Hiking", "Trekking", "Stair Climbing",
+      "Cycling", "Mountain Biking", "Indoor Cycling", "Spinning", "BMX", "Gravel Riding",
+      "Strength Training", "Weightlifting", "Powerlifting", "CrossFit", "Calisthenics", "Bodyweight Workout", "Kettlebell", "HIIT", "Circuit Training", "Functional Training", "Core Workout", "Mobility", "Stretching", "Foam Rolling",
+      "Swimming", "Open Water Swim", "Pool Laps", "Water Aerobics", "Surfing", "Bodyboarding", "Paddleboarding", "Kayaking", "Canoeing", "Rowing", "Indoor Rowing", "Scuba Diving", "Snorkeling", "Water Polo", "Sailing", "Windsurfing", "Kitesurfing", "Jet Skiing",
+      "Yoga", "Hatha Yoga", "Vinyasa Yoga", "Power Yoga", "Hot Yoga", "Pilates", "Barre", "Tai Chi", "Qigong", "Breathwork", "Meditation",
+      "Basketball", "Soccer / Football", "American Football", "Rugby", "Baseball", "Softball", "Cricket", "Volleyball", "Beach Volleyball", "Handball", "Dodgeball", "Ultimate Frisbee", "Lacrosse", "Field Hockey", "Ice Hockey",
+      "Tennis", "Table Tennis", "Badminton", "Squash", "Pickleball", "Padel", "Racquetball",
+      "Boxing", "Kickboxing", "Muay Thai", "MMA", "Brazilian Jiu-Jitsu", "Wrestling", "Judo", "Karate", "Taekwondo", "
