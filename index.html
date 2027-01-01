@@ -1,0 +1,1102 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="QorePulse" />
+  <meta name="theme-color" content="#05070a" />
+  <title>QorePulse — Pebble Qore 2 Companion</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            bg: '#05070a',
+            card: '#0e1319',
+            border: '#1c2430',
+            peak: '#10b981',
+            mod: '#f59e0b',
+            warn: '#f97316',
+            crit: '#ef4444',
+            strain: '#3b82f6',
+            sleep: '#8b5cf6',
+            water: '#06b6d4'
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #05070a;
+      color: #f3f4f6;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      padding-top: max(env(safe-area-inset-top), 12px);
+      padding-bottom: calc(max(env(safe-area-inset-bottom), 16px) + 76px);
+    }
+    .ring-transition { transition: stroke-dashoffset 0.7s ease, stroke 0.35s ease; }
+    input[type="range"] {
+      -webkit-appearance: none; appearance: none; width: 100%; height: 6px;
+      border-radius: 999px; background: #1c2430; outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none; width: 22px; height: 22px;
+      border-radius: 50%; background: #3b82f6; border: 2px solid #05070a;
+      box-shadow: 0 0 8px rgba(59,130,246,0.6); cursor: pointer;
+    }
+    .tab-btn.active { color: #10b981; }
+    .view-panel { display: none; }
+    .view-panel.active { display: block; }
+  </style>
+</head>
+<body class="antialiased min-h-screen px-4">
+  <div class="max-w-md mx-auto space-y-4">
+
+    <header class="flex items-center justify-between pt-1">
+      <div>
+        <h1 class="text-2xl font-extrabold tracking-tight text-white">Qore<span class="text-peak">Pulse</span></h1>
+        <p class="text-[11px] text-gray-400">Pebble Qore 2 • Recovery, Vitals & Hydration</p>
+      </div>
+      <button id="headerDateBtn" type="button" class="text-[11px] font-semibold text-gray-200 bg-card border border-border px-3 py-1.5 rounded-full">
+        <span id="dateDisplay"></span>
+      </button>
+    </header>
+
+    <!-- HOME TAB -->
+    <main id="tab-home" class="view-panel active space-y-4">
+      <div id="warningBanner" class="hidden rounded-2xl bg-card border border-crit p-3.5 text-xs">
+        <p class="font-bold text-crit">Recovery Alert</p>
+        <p id="warningText" class="text-gray-300 mt-0.5"></p>
+      </div>
+
+      <section class="grid grid-cols-2 gap-3">
+        <div class="bg-card border border-border rounded-3xl p-4 flex flex-col items-center">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-gray-400 mb-2">Recovery</span>
+          <div class="relative w-28 h-28 flex items-center justify-center">
+            <svg class="w-full h-full -rotate-90" viewBox="0 0 100 100">
+              <circle cx="50" cy="50" r="42" stroke="#1c2430" stroke-width="9" fill="none" />
+              <circle id="recoveryRing" cx="50" cy="50" r="42" stroke="#9ca3af" stroke-width="9" stroke-linecap="round" fill="none" stroke-dasharray="263.89" stroke-dashoffset="263.89" class="ring-transition" />
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center">
+              <span id="recoveryScore" class="text-2xl font-extrabold text-white">0%</span>
+              <span id="recoveryLabel" class="text-[10px] font-semibold uppercase text-gray-400">Unlogged</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-card border border-border rounded-3xl p-4 flex flex-col items-center">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-gray-400 mb-2">Day Strain</span>
+          <div class="relative w-28 h-28 flex items-center justify-center">
+            <svg class="w-full h-full -rotate-90" viewBox="0 0 100 100">
+              <circle cx="50" cy="50" r="42" stroke="#1c2430" stroke-width="9" fill="none" />
+              <circle id="strainRing" cx="50" cy="50" r="42" stroke="#3b82f6" stroke-width="9" stroke-linecap="round" fill="none" stroke-dasharray="263.89" stroke-dashoffset="263.89" class="ring-transition" />
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center">
+              <span id="strainScore" class="text-2xl font-extrabold text-white">0.0</span>
+              <span class="text-[10px] font-semibold uppercase text-gray-400">/ 21.0</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="bg-card border border-border rounded-3xl p-4 flex items-center justify-between gap-3">
+        <div>
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Smart Rest Timer</p>
+          <p id="timerDisplay" class="text-3xl font-extrabold text-white tabular-nums mt-0.5">01:30</p>
+          <p id="timerHint" class="text-[11px] text-gray-400">Based on Recovery, HR & RPE</p>
+        </div>
+        <div class="flex flex-col gap-2">
+          <button id="timerToggleBtn" type="button" class="bg-strain text-white text-xs font-bold px-5 py-2.5 rounded-xl">Start</button>
+          <button id="timerResetBtn" type="button" class="bg-border text-gray-200 text-xs font-semibold px-5 py-1.5 rounded-xl">Reset</button>
+        </div>
+      </section>
+
+      <section class="space-y-2">
+        <div class="flex items-center justify-between px-1">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Active Modules</span>
+          <button id="restoreModulesBtn" type="button" class="hidden text-[11px] font-semibold text-peak">Restore Removed</button>
+        </div>
+        <div id="homeSnapshotGrid" class="grid grid-cols-2 gap-3 text-xs"></div>
+      </section>
+
+      <div class="bg-card border border-border rounded-2xl p-3.5 text-xs flex items-center justify-between gap-3">
+        <span id="readinessNote" class="text-gray-300">Nothing logged yet — Recovery and Strain are at 0%. Log Vitals or Workouts to begin.</span>
+        <button id="openVitalsForDateBtn" type="button" class="shrink-0 bg-peak text-bg font-bold text-[11px] px-3 py-1.5 rounded-xl">Log Vitals</button>
+      </div>
+    </main>
+
+    <!-- CALENDAR TAB -->
+    <main id="tab-calendar" class="view-panel space-y-4">
+      <section class="bg-card border border-border rounded-3xl p-4 space-y-4">
+        <div class="flex items-center justify-between">
+          <button id="prevMonthBtn" type="button" class="bg-bg border border-border text-gray-200 text-xs font-bold px-3 py-1.5 rounded-xl">‹ Prev</button>
+          <div class="text-center">
+            <h2 id="calMonthTitle" class="text-sm font-bold text-white"></h2>
+            <p class="text-[10px] text-gray-400">Tap any day to view or log vitals</p>
+          </div>
+          <button id="nextMonthBtn" type="button" class="bg-bg border border-border text-gray-200 text-xs font-bold px-3 py-1.5 rounded-xl">Next ›</button>
+        </div>
+
+        <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-semibold text-gray-400">
+          <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+        </div>
+
+        <div id="calendarGrid" class="grid grid-cols-7 gap-1.5"></div>
+      </section>
+
+      <section id="calDaySummary" class="bg-card border border-border rounded-3xl p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <p id="calSelectedTitle" class="text-sm font-bold text-white"></p>
+            <p id="calSelectedStatus" class="text-[11px] text-gray-400"></p>
+          </div>
+          <button id="calActionBtn" type="button" class="bg-peak text-bg font-extrabold text-xs px-3.5 py-2 rounded-xl"></button>
+        </div>
+        <div id="calVitalsPreview" class="grid grid-cols-2 gap-2 text-xs"></div>
+      </section>
+    </main>
+
+    <!-- VITALS TAB -->
+    <main id="tab-vitals" class="view-panel space-y-4">
+      <section class="bg-card border border-border rounded-3xl p-4 space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 id="vitalsFormTitle" class="text-sm font-bold text-white">Log Pebble Data</h2>
+            <p id="vitalsFormSubtitle" class="text-[11px] text-gray-400"></p>
+          </div>
+          <button id="vitalsRestoreBtn" type="button" class="hidden text-[11px] font-semibold text-peak">Restore Modules</button>
+        </div>
+
+        <div id="mod-form-sleep" class="space-y-2.5 border-b border-border pb-4">
+          <div class="flex items-center justify-between">
+            <p class="text-xs font-semibold text-sleep uppercase tracking-wider">Sleep</p>
+            <button type="button" data-remove-module="sleep" class="text-[11px] text-gray-400 hover:text-crit">Remove</button>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] text-gray-400 mb-1">Total Hours</label>
+              <input id="vSleepHours" type="number" step="0.25" min="0" max="16" placeholder="7.5" class="w-full bg-bg border border-border rounded-xl px-3 py-2 text-sm text-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-gray-400 mb-1">Deep Sleep (min)</label>
+              <input id="vDeepMin" type="number" min="0" max="400" placeholder="90" class="w-full bg-bg border border-border rounded-xl px-3 py-2 text-sm text-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-gray-400 mb-1">REM Sleep (min)</label>
+              <input id="vRemMin" type="number" min="0" max="400" placeholder="100" class="w-full bg-bg border border-border rounded-xl px-3 py-2 text-sm text-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-gray-400 mb-1">Efficiency (%)</label>
+              <input id="vSleepEff" type="number" min="1" max="100" placeholder="88" class="w-full bg-bg border border-border rounded-xl px-3 py-2 text-sm text-white" />
+            </div>
+          </div>
+        </div>
+
+        <div id="mod-form-steps" class="space-y-2.5 border-b border-border pb-4">
+          <div class="flex items-center justify-between">
+            <p class="text-xs font-semibold text-peak uppercase tracking-wider">Steps & Movement</p>
+            <button type="button" data-remove-module="steps" class="text-[11px] text-gray-400 hover:text-crit">Remove</button>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] text-gray-400 mb-1">Steps</label>
+              <input id="vSteps" type="number" min="0" max="100000" placeholder="8500" class="w-full bg-bg border border-border rounded-xl px-3 py-2 text-sm text-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-gray-400 mb-1">Active Calories</label>
+              <input id="vCals" type="number" min="0" max="10000" placeholder="450" class="w-full bg-bg border border-border rounded-xl px-3 py-2 text-sm text-white" />
+            </div>
+          </div>
+        </div>
+
+        <div id="mod-form-heart" class="space-y-2.5 border-b border-border pb-4">
+          <div class="flex items-center justify-between">
+            <p class="text-xs font-semibold text-crit uppercase tracking-wider">Resting HR & HRV</p>
+            <button type="button" data-remove-module="heart" class="text-[11px] text-gray-400 hover:text-crit">Remove</button>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] text-gray-400 mb-1">Resting HR (bpm)</label>
+              <input id="vRhr" type="number" min="30" max="160" placeholder="62" class="w-full bg-bg border border-border rounded-xl px-3 py-2 text-sm text-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-gray-400 mb-1">HRV (ms)</label>
+              <input id="vHrv" type="number" min="5" max="200" placeholder="55" class="w-full bg-bg border border-border rounded-xl px-3 py-2 text-sm text-white" />
+            </div>
+          </div>
+        </div>
+
+        <div id="mod-form-vitals" class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <p class="text-xs font-semibold text-strain uppercase tracking-wider">SpO2, Stress & Temp</p>
+            <button type="button" data-remove-module="vitals" class="text-[11px] text-gray-400 hover:text-crit">Remove</button>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] text-gray-400 mb-1">SpO2 (%)</label>
+              <input id="vSpo2" type="number" min="70" max="100" placeholder="98" class="w-full bg-bg border border-border rounded-xl px-3 py-2 text-sm text-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-gray-400 mb-1">Stress (1–100)</label>
+              <input id="vStress" type="number" min="1" max="100" placeholder="32" class="w-full bg-bg border border-border rounded-xl px-3 py-2 text-sm text-white" />
+            </div>
+            <div class="col-span-2">
+              <label class="block text-[11px] text-gray-400 mb-1">Body Temp Trend (°C)</label>
+              <input id="vTemp" type="number" step="0.1" min="34" max="42" placeholder="36.6" class="w-full bg-bg border border-border rounded-xl px-3 py-2 text-sm text-white" />
+            </div>
+          </div>
+        </div>
+
+        <button id="saveVitalsBtn" type="button" class="w-full bg-peak text-bg font-extrabold text-sm py-3 rounded-xl">
+          Save Vitals for Selected Date
+        </button>
+      </section>
+    </main>
+
+    <!-- HYDRATION TAB -->
+    <main id="tab-hydration" class="view-panel space-y-4">
+      <section class="bg-card border border-border rounded-3xl p-6 flex flex-col items-center">
+        <p id="hydrationDateLabel" class="text-[11px] font-semibold uppercase tracking-wider text-gray-400 mb-3">Hydration</p>
+        <div class="relative w-44 h-44 flex items-center justify-center">
+          <svg class="w-full h-full -rotate-90" viewBox="0 0 120 120">
+            <defs>
+              <linearGradient id="waterGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#06b6d4" />
+                <stop offset="100%" stop-color="#3b82f6" />
+              </linearGradient>
+            </defs>
+            <circle cx="60" cy="60" r="50" stroke="#1c2430" stroke-width="11" fill="none" />
+            <circle id="waterProgressRing" cx="60" cy="60" r="50" stroke="url(#waterGrad)" stroke-width="11" stroke-linecap="round" fill="none" stroke-dasharray="314.16" stroke-dashoffset="314.16" class="ring-transition" />
+          </svg>
+          <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+            <span id="waterPercentText" class="text-3xl font-extrabold text-white tabular-nums">0%</span>
+            <span id="waterIntakeText" class="text-xs font-semibold text-water mt-1 tabular-nums">0 / 2,500 ml</span>
+            <span id="waterRemainingText" class="text-[11px] text-gray-400 mt-0.5 tabular-nums">2,500 ml left</span>
+          </div>
+        </div>
+
+        <div class="w-full flex items-center justify-between gap-3 mt-5 pt-4 border-t border-border">
+          <div class="flex items-center gap-2">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Daily Goal</span>
+            <span id="waterGoalDisplay" class="text-sm font-bold text-white tabular-nums">2,500 ml</span>
+          </div>
+          <button id="editWaterGoalBtn" type="button" class="text-[11px] font-semibold text-water bg-bg border border-border px-3 py-1 rounded-full">
+            Edit Goal
+          </button>
+        </div>
+
+        <div id="waterGoalEditor" class="hidden w-full flex items-center gap-2 mt-3">
+          <input id="waterGoalInput" type="number" min="250" max="10000" step="50" placeholder="2500" class="flex-1 bg-bg border border-border rounded-xl px-3 py-2 text-sm text-white tabular-nums" />
+          <button id="saveWaterGoalBtn" type="button" class="bg-peak text-bg font-bold text-xs px-4 py-2 rounded-xl">Save</button>
+          <button id="cancelWaterGoalBtn" type="button" class="bg-border text-gray-200 font-semibold text-xs px-3 py-2 rounded-xl">Cancel</button>
+        </div>
+      </section>
+
+      <section class="bg-card border border-border rounded-3xl p-4 space-y-3">
+        <p class="text-[11px] font-semibold uppercase tracking-wider text-gray-400 px-1">Quick Add</p>
+        <div class="grid grid-cols-4 gap-2">
+          <button type="button" data-add-water="150" class="water-quick-btn bg-bg border border-border hover:border-water text-white font-bold text-xs py-3 rounded-2xl transition">+150 ml</button>
+          <button type="button" data-add-water="250" class="water-quick-btn bg-bg border border-border hover:border-water text-white font-bold text-xs py-3 rounded-2xl transition">+250 ml</button>
+          <button type="button" data-add-water="500" class="water-quick-btn bg-bg border border-border hover:border-water text-white font-bold text-xs py-3 rounded-2xl transition">+500 ml</button>
+          <button type="button" data-add-water="750" class="water-quick-btn bg-bg border border-border hover:border-water text-white font-bold text-xs py-3 rounded-2xl transition">+750 ml</button>
+        </div>
+
+        <div class="flex gap-2 pt-1">
+          <input id="customWaterInput" type="number" min="1" max="5000" placeholder="Custom amount (ml)" class="flex-1 bg-bg border border-border rounded-xl px-3 py-2.5 text-sm text-white tabular-nums" />
+          <button id="addCustomWaterBtn" type="button" class="bg-water text-bg font-extrabold text-xs px-5 py-2.5 rounded-xl">Add</button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button id="undoWaterBtn" type="button" class="bg-border text-gray-200 font-semibold text-xs py-2.5 rounded-xl disabled:opacity-40">Undo Last</button>
+          <button id="resetWaterBtn" type="button" class="bg-bg border border-border text-crit font-semibold text-xs py-2.5 rounded-xl">Reset Day</button>
+        </div>
+      </section>
+
+      <section class="bg-card border border-border rounded-3xl p-4 space-y-2.5">
+        <div class="flex items-center justify-between px-1">
+          <h2 id="waterLogTitle" class="text-sm font-bold text-white">Hydration Log</h2>
+          <span id="waterEntryCount" class="text-[11px] text-gray-400">0 entries</span>
+        </div>
+        <div id="waterLogList" class="space-y-2 max-h-60 overflow-y-auto"></div>
+      </section>
+    </main>
+
+    <!-- LOG WORKOUT TAB -->
+    <main id="tab-log" class="view-panel space-y-4">
+      <section class="bg-card border border-border rounded-3xl p-4 space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-white">Log Workout</h2>
+          <span class="text-[11px] text-gray-400">130+ Sports</span>
+        </div>
+
+        <div>
+          <label for="sportSelect" class="block text-[11px] text-gray-400 mb-1">Sport / Activity</label>
+          <select id="sportSelect" class="w-full bg-bg border border-border text-white text-sm rounded-xl px-3 py-2.5"></select>
+        </div>
+
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-gray-400">Duration</span>
+            <span id="durationVal" class="font-bold text-white">45 min</span>
+          </div>
+          <input id="durationInput" type="range" min="5" max="180" step="5" value="45" />
+        </div>
+
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-gray-400">RPE (Exertion 1–10)</span>
+            <span id="rpeVal" class="font-bold text-strain">5 — Moderate</span>
+          </div>
+          <input id="rpeInput" type="range" min="1" max="10" step="1" value="5" />
+        </div>
+
+        <div>
+          <label class="block text-[11px] text-gray-400 mb-1">Average Workout HR (bpm, optional)</label>
+          <input id="wHrInput" type="number" min="40" max="220" placeholder="142" class="w-full bg-bg border border-border rounded-xl px-3 py-2 text-sm text-white" />
+        </div>
+
+        <button id="logBtn" type="button" class="w-full bg-strain text-white font-extrabold text-sm py-3 rounded-xl">
+          + Log Activity for Selected Date
+        </button>
+      </section>
+
+      <section class="bg-card border border-border rounded-3xl p-4 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h3 id="workoutListTitle" class="text-sm font-bold text-white">Activities</h3>
+          <button id="clearAllBtn" type="button" class="text-[11px] text-gray-400 hover:text-crit">Clear All</button>
+        </div>
+        <div id="workoutList" class="space-y-2 max-h-64 overflow-y-auto"></div>
+      </section>
+    </main>
+
+    <!-- TRENDS TAB -->
+    <main id="tab-trends" class="view-panel space-y-4">
+      <section class="bg-card border border-border rounded-3xl p-4">
+        <h2 class="text-sm font-bold text-white mb-3">7-Day Recovery (%)</h2>
+        <div id="recoveryBars" class="flex items-end justify-between gap-2 h-36 pt-4"></div>
+      </section>
+
+      <section class="bg-card border border-border rounded-3xl p-4">
+        <h2 class="text-sm font-bold text-white mb-3">7-Day Strain</h2>
+        <div id="strainBars" class="flex items-end justify-between gap-2 h-36 pt-4"></div>
+      </section>
+
+      <section class="bg-card border border-border rounded-3xl p-4 text-xs text-gray-400 space-y-1">
+        <p class="font-bold text-white">How QorePulse calculates your scores</p>
+        <p>• <strong class="text-gray-200">Unlogged State:</strong> Shows 0% Recovery and 0.0 Strain when no active vitals or workouts are entered for the selected date.</p>
+        <p>• <strong class="text-gray-200">Calendar Tab:</strong> Pick any day across months to see logged vs. unlogged vitals, workouts, and hydration for that date.</p>
+        <p>• <strong class="text-gray-200">Hydration Counter:</strong> Track daily water intake with quick-add presets, custom entries, and editable goals stored per date.</p>
+        <p>• <strong class="text-gray-200">Removable Modules:</strong> Remove Sleep, Steps, Resting HR / HRV, or SpO2 / Stress / Temp anytime and restore them when needed.</p>
+      </section>
+    </main>
+
+  </div>
+
+  <!-- Water Reset Confirmation Modal -->
+  <div id="resetWaterModal" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center px-6 z-50">
+    <div class="w-full max-w-xs bg-card border border-border rounded-3xl p-5 space-y-4 text-center">
+      <h3 class="text-base font-bold text-white">Reset Water Intake?</h3>
+      <p id="resetWaterModalText" class="text-xs text-gray-400">This will clear all water entries logged for the selected date.</p>
+      <div class="grid grid-cols-2 gap-2">
+        <button id="cancelResetWaterBtn" type="button" class="bg-border text-gray-200 text-xs font-semibold py-2.5 rounded-xl">Cancel</button>
+        <button id="confirmResetWaterBtn" type="button" class="bg-crit text-white text-xs font-bold py-2.5 rounded-xl">Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <nav class="fixed bottom-0 inset-x-0 bg-card/95 backdrop-blur border-t border-border px-1 pt-2 pb-[max(env(safe-area-inset-bottom),10px)]">
+    <div class="max-w-md mx-auto grid grid-cols-6 gap-0.5 text-[10px] font-semibold text-gray-400">
+      <button type="button" data-tab="home" class="tab-btn active flex flex-col items-center py-1">Home</button>
+      <button type="button" data-tab="calendar" class="tab-btn flex flex-col items-center py-1">Calendar</button>
+      <button type="button" data-tab="vitals" class="tab-btn flex flex-col items-center py-1">Vitals</button>
+      <button type="button" data-tab="hydration" class="tab-btn flex flex-col items-center py-1">Water</button>
+      <button type="button" data-tab="log" class="tab-btn flex flex-col items-center py-1">Log</button>
+      <button type="button" data-tab="trends" class="tab-btn flex flex-col items-center py-1">Trends</button>
+    </div>
+  </nav>
+
+  <script>
+    const SPORTS = [
+      "Running","Trail Running","Treadmill","Sprinting","Track & Field","Walking","Power Walking","Hiking","Trekking","Stair Climbing",
+      "Cycling","Mountain Biking","Indoor Cycling","Spinning","BMX","Gravel Riding",
+      "Strength Training","Weightlifting","Powerlifting","CrossFit","Calisthenics","Bodyweight Workout","Kettlebell","HIIT","Circuit Training","Functional Training","Core Workout","Mobility","Stretching","Foam Rolling",
+      "Swimming","Open Water Swim","Pool Laps","Water Aerobics","Surfing","Bodyboarding","Paddleboarding","Kayaking","Canoeing","Rowing","Indoor Rowing","Scuba Diving","Snorkeling","Water Polo","Sailing","Windsurfing","Kitesurfing","Jet Skiing",
+      "Yoga","Hatha Yoga","Vinyasa Yoga","Power Yoga","Hot Yoga","Pilates","Barre","Tai Chi","Qigong","Breathwork","Meditation",
+      "Basketball","Soccer / Football","American Football","Rugby","Baseball","Softball","Cricket","Volleyball","Beach Volleyball","Handball","Dodgeball","Ultimate Frisbee","Lacrosse","Field Hockey","Ice Hockey",
+      "Tennis","Table Tennis","Badminton","Squash","Pickleball","Padel","Racquetball",
+      "Boxing","Kickboxing","Muay Thai","MMA","Brazilian Jiu-Jitsu","Wrestling","Judo","Karate","Taekwondo","Fencing","Shadowboxing","Heavy Bag",
+      "Rock Climbing","Bouldering","Indoor Climbing","Mountaineering","Parkour","Skateboarding","Longboarding","Roller Skating","Inline Skating",
+      "Skiing","Cross-Country Skiing","Snowboarding","Ice Skating","Snowshoeing","Curling",
+      "Jump Rope","Elliptical","Battle Ropes","Sled Push","Farmers Carry","Agility Drills","Plyometrics","Step Aerobics","Zumba","Dance","Hip Hop Dance","Salsa","Ballet","Gymnastics","Trampoline",
+      "Golf","Driving Range","Archery","Bowling","Equestrian","Triathlon","Duathlon","Obstacle Course","Rucking","Other Activity"
+    ];
+
+    const MODULE_KEYS = ["sleep", "steps", "heart", "vitals"];
+    const RPE_LABELS = { 1:"Very Light",2:"Light",3:"Easy",4:"Steady",5:"Moderate",6:"Challenging",7:"Hard",8:"Very Hard",9:"Max Effort",10:"All Out" };
+    const WORKOUTS_KEY = "qorepulse_v2_workouts";
+    const VITALS_KEY = "qorepulse_v2_vitals";
+    const MODULES_KEY = "qorepulse_v2_hidden_modules";
+    const WATER_GOAL_KEY = "qorehydrate_goal_ml";
+    const WATER_LOGS_KEY = "qorehydrate_logs_by_day";
+    const CIRC = 2 * Math.PI * 42;
+    const WATER_CIRC = 2 * Math.PI * 50;
+
+    let workouts = JSON.parse(localStorage.getItem(WORKOUTS_KEY) || "[]");
+    let vitalsByDay = JSON.parse(localStorage.getItem(VITALS_KEY) || "{}");
+    let hiddenModules = JSON.parse(localStorage.getItem(MODULES_KEY) || "[]");
+    let waterGoal = Number(localStorage.getItem(WATER_GOAL_KEY)) || 2500;
+    let waterLogsByDay = JSON.parse(localStorage.getItem(WATER_LOGS_KEY) || "{}");
+
+    let selectedDate = dayKey();
+    let calYear = parseLocalDate(selectedDate).getFullYear();
+    let calMonth = parseLocalDate(selectedDate).getMonth();
+    let timerSeconds = 90;
+    let timerInterval = null;
+
+    function dayKey(d = new Date()) {
+      const year = d.getFullYear();
+      const month = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${year}-${month}-${day}`;
+    }
+
+    function parseLocalDate(key) {
+      const [y, m, d] = key.split("-").map(Number);
+      return new Date(y, (m || 1) - 1, d || 1);
+    }
+
+    function formatDisplayDate(key) {
+      return parseLocalDate(key).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+    }
+
+    function fmtTime(s) {
+      return String(Math.floor(s/60)).padStart(2,"0") + ":" + String(s%60).padStart(2,"0");
+    }
+
+    function isModuleActive(mod) { return !hiddenModules.includes(mod); }
+
+    function switchTab(tabName) {
+      document.querySelectorAll(".tab-btn").forEach(b => {
+        b.classList.toggle("active", b.dataset.tab === tabName);
+      });
+      document.querySelectorAll(".view-panel").forEach(p => {
+        p.classList.toggle("active", p.id === "tab-" + tabName);
+      });
+    }
+
+    function setSelectedDate(nextKey) {
+      if (!nextKey) return;
+      selectedDate = nextKey;
+      const dt = parseLocalDate(selectedDate);
+      calYear = dt.getFullYear();
+      calMonth = dt.getMonth();
+      document.getElementById("dateDisplay").textContent = formatDisplayDate(selectedDate);
+      loadVitalsForm();
+      renderAll();
+    }
+
+    function init() {
+      document.getElementById("dateDisplay").textContent = formatDisplayDate(selectedDate);
+      document.getElementById("headerDateBtn").addEventListener("click", () => switchTab("calendar"));
+
+      const sel = document.getElementById("sportSelect");
+      sel.innerHTML = SPORTS.map(s => `<option value="${s}">${s}</option>`).join("");
+
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+      });
+
+      document.getElementById("openVitalsForDateBtn").addEventListener("click", () => switchTab("vitals"));
+      document.getElementById("calActionBtn").addEventListener("click", () => switchTab("vitals"));
+
+      document.getElementById("prevMonthBtn").addEventListener("click", () => {
+        calMonth -= 1;
+        if (calMonth < 0) { calMonth = 11; calYear -= 1; }
+        renderCalendar();
+      });
+      document.getElementById("nextMonthBtn").addEventListener("click", () => {
+        calMonth += 1;
+        if (calMonth > 11) { calMonth = 0; calYear += 1; }
+        renderCalendar();
+      });
+
+      document.querySelectorAll("[data-remove-module]").forEach(btn => {
+        btn.addEventListener("click", () => removeModule(btn.dataset.removeModule));
+      });
+      document.getElementById("restoreModulesBtn").addEventListener("click", restoreAllModules);
+      document.getElementById("vitalsRestoreBtn").addEventListener("click", restoreAllModules);
+
+      document.getElementById("durationInput").addEventListener("input", e => {
+        document.getElementById("durationVal").textContent = e.target.value + " min";
+      });
+      document.getElementById("rpeInput").addEventListener("input", e => {
+        const r = Number(e.target.value);
+        document.getElementById("rpeVal").textContent = `${r} — ${RPE_LABELS[r]}`;
+        if (!timerInterval) updateSmartTimer();
+      });
+
+      document.getElementById("timerToggleBtn").addEventListener("click", toggleTimer);
+      document.getElementById("timerResetBtn").addEventListener("click", () => { stopTimer(); updateSmartTimer(); });
+
+      document.getElementById("saveVitalsBtn").addEventListener("click", saveVitals);
+      document.getElementById("logBtn").addEventListener("click", addWorkout);
+      document.getElementById("clearAllBtn").addEventListener("click", () => {
+        const dayWorkouts = workouts.filter(w => w.date === selectedDate);
+        if (dayWorkouts.length && confirm(`Clear logged activities for ${formatDisplayDate(selectedDate)}?`)) {
+          workouts = workouts.filter(w => w.date !== selectedDate);
+          localStorage.setItem(WORKOUTS_KEY, JSON.stringify(workouts));
+          renderAll();
+        }
+      });
+
+      // Hydration listeners
+      document.querySelectorAll(".water-quick-btn").forEach(btn => {
+        btn.addEventListener("click", () => addWater(btn.dataset.addWater));
+      });
+      document.getElementById("addCustomWaterBtn").addEventListener("click", () => {
+        const input = document.getElementById("customWaterInput");
+        addWater(input.value);
+        input.value = "";
+      });
+      document.getElementById("undoWaterBtn").addEventListener("click", undoLastWater);
+
+      const resetWaterModal = document.getElementById("resetWaterModal");
+      document.getElementById("resetWaterBtn").addEventListener("click", () => {
+        if (getWaterLogs(selectedDate).length) {
+          document.getElementById("resetWaterModalText").textContent = `This will clear all water entries logged for ${formatDisplayDate(selectedDate)}.`;
+          resetWaterModal.classList.remove("hidden");
+        }
+      });
+      document.getElementById("cancelResetWaterBtn").addEventListener("click", () => resetWaterModal.classList.add("hidden"));
+      document.getElementById("confirmResetWaterBtn").addEventListener("click", () => {
+        saveWaterLogs(selectedDate, []);
+        resetWaterModal.classList.add("hidden");
+        renderAll();
+      });
+
+      const goalEditor = document.getElementById("waterGoalEditor");
+      const goalInput = document.getElementById("waterGoalInput");
+      document.getElementById("editWaterGoalBtn").addEventListener("click", () => {
+        goalInput.value = waterGoal;
+        goalEditor.classList.remove("hidden");
+        goalInput.focus();
+      });
+      document.getElementById("cancelWaterGoalBtn").addEventListener("click", () => goalEditor.classList.add("hidden"));
+      document.getElementById("saveWaterGoalBtn").addEventListener("click", () => {
+        const val = Number(goalInput.value);
+        if (val >= 250 && val <= 10000) {
+          waterGoal = Math.round(val);
+          localStorage.setItem(WATER_GOAL_KEY, String(waterGoal));
+          goalEditor.classList.add("hidden");
+          renderAll();
+        }
+      });
+
+      loadVitalsForm();
+      renderAll();
+    }
+
+    // Hydration functions
+    function getWaterLogs(key) { return waterLogsByDay[key] || []; }
+    function getWaterTotal(key) { return getWaterLogs(key).reduce((s, e) => s + e.amount, 0); }
+    function saveWaterLogs(key, entries) {
+      waterLogsByDay[key] = entries;
+      localStorage.setItem(WATER_LOGS_KEY, JSON.stringify(waterLogsByDay));
+    }
+    function addWater(amount) {
+      const ml = Math.round(Number(amount));
+      if (!ml || ml <= 0) return;
+      const entries = getWaterLogs(selectedDate);
+      entries.unshift({
+        id: Date.now(),
+        amount: ml,
+        time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+      });
+      saveWaterLogs(selectedDate, entries);
+      renderAll();
+    }
+    function undoLastWater() {
+      const entries = getWaterLogs(selectedDate);
+      if (!entries.length) return;
+      entries.shift();
+      saveWaterLogs(selectedDate, entries);
+      renderAll();
+    }
+    function deleteWaterEntry(id) {
+      const entries = getWaterLogs(selectedDate).filter(e => e.id !== id);
+      saveWaterLogs(selectedDate, entries);
+      renderAll();
+    }
+    function renderHydration() {
+      const dateLabel = formatDisplayDate(selectedDate);
+      const entries = getWaterLogs(selectedDate);
+      const total = entries.reduce((sum, e) => sum + e.amount, 0);
+      const pct = Math.min(100, Math.round((total / waterGoal) * 100));
+      const remaining = Math.max(0, waterGoal - total);
+
+      document.getElementById("hydrationDateLabel").textContent = `Hydration — ${dateLabel}`;
+      document.getElementById("waterLogTitle").textContent = `Hydration Log (${dateLabel})`;
+
+      const ring = document.getElementById("waterProgressRing");
+      ring.style.strokeDashoffset = WATER_CIRC * (1 - pct / 100);
+      ring.setAttribute("stroke", total >= waterGoal ? "#10b981" : "url(#waterGrad)");
+
+      const intakeEl = document.getElementById("waterIntakeText");
+      intakeEl.textContent = `${total.toLocaleString()} / ${waterGoal.toLocaleString()} ml`;
+      intakeEl.className = `text-xs font-semibold mt-1 tabular-nums ${total >= waterGoal ? "text-peak" : "text-water"}`;
+
+      document.getElementById("waterPercentText").textContent = `${pct}%`;
+      document.getElementById("waterRemainingText").textContent = remaining > 0
+        ? `${remaining.toLocaleString()} ml left`
+        : "Goal reached!";
+
+      document.getElementById("waterGoalDisplay").textContent = `${waterGoal.toLocaleString()} ml`;
+      document.getElementById("undoWaterBtn").disabled = entries.length === 0;
+      document.getElementById("waterEntryCount").textContent = `${entries.length} ${entries.length === 1 ? "entry" : "entries"}`;
+
+      const list = document.getElementById("waterLogList");
+      list.innerHTML = entries.length
+        ? entries.map(e => `
+            <div class="flex items-center justify-between bg-bg border border-border rounded-2xl px-3.5 py-2.5">
+              <div>
+                <p class="text-sm font-bold text-white tabular-nums">+${e.amount.toLocaleString()} ml</p>
+                <p class="text-[11px] text-gray-400">${e.time}</p>
+              </div>
+              <button type="button" onclick="deleteWaterEntry(${e.id})" class="text-xs text-gray-500 hover:text-crit px-2 py-1">✕</button>
+            </div>
+          `).join("")
+        : `<p class="text-xs text-gray-500 text-center py-4">No water logged for ${dateLabel}.</p>`;
+    }
+
+    function removeModule(mod) {
+      if (!hiddenModules.includes(mod)) {
+        hiddenModules.push(mod);
+        localStorage.setItem(MODULES_KEY, JSON.stringify(hiddenModules));
+      }
+      renderAll();
+    }
+
+    function restoreAllModules() {
+      hiddenModules = [];
+      localStorage.setItem(MODULES_KEY, JSON.stringify(hiddenModules));
+      renderAll();
+    }
+
+    function loadVitalsForm() {
+      const v = vitalsByDay[selectedDate] || {};
+      document.getElementById("vSleepHours").value = v.sleepHours ?? "";
+      document.getElementById("vDeepMin").value = v.deepMin ?? "";
+      document.getElementById("vRemMin").value = v.remMin ?? "";
+      document.getElementById("vSleepEff").value = v.sleepEff ?? "";
+      document.getElementById("vSteps").value = v.steps ?? "";
+      document.getElementById("vCals").value = v.cals ?? "";
+      document.getElementById("vRhr").value = v.rhr ?? "";
+      document.getElementById("vHrv").value = v.hrv ?? "";
+      document.getElementById("vSpo2").value = v.spo2 ?? "";
+      document.getElementById("vStress").value = v.stress ?? "";
+      document.getElementById("vTemp").value = v.temp ?? "";
+    }
+
+    function saveVitals() {
+      const num = id => { const val = document.getElementById(id).value; return val === "" ? null : Number(val); };
+      vitalsByDay[selectedDate] = {
+        sleepHours: isModuleActive("sleep") ? num("vSleepHours") : null,
+        deepMin: isModuleActive("sleep") ? num("vDeepMin") : null,
+        remMin: isModuleActive("sleep") ? num("vRemMin") : null,
+        sleepEff: isModuleActive("sleep") ? num("vSleepEff") : null,
+        steps: isModuleActive("steps") ? num("vSteps") : null,
+        cals: isModuleActive("steps") ? num("vCals") : null,
+        rhr: isModuleActive("heart") ? num("vRhr") : null,
+        hrv: isModuleActive("heart") ? num("vHrv") : null,
+        spo2: isModuleActive("vitals") ? num("vSpo2") : null,
+        stress: isModuleActive("vitals") ? num("vStress") : null,
+        temp: isModuleActive("vitals") ? num("vTemp") : null
+      };
+      localStorage.setItem(VITALS_KEY, JSON.stringify(vitalsByDay));
+      renderAll();
+      alert(`Vitals saved for ${formatDisplayDate(selectedDate)}!`);
+    }
+
+    function calcDayStrain(key) {
+      return Math.min(21, workouts.filter(w => w.date === key).reduce((s, w) => s + w.strain, 0));
+    }
+
+    function hasActiveLoggedVitals(key) {
+      const v = vitalsByDay[key];
+      if (!v) return false;
+      const activeFields = [];
+      if (isModuleActive("sleep")) activeFields.push(v.sleepHours, v.deepMin, v.remMin, v.sleepEff);
+      if (isModuleActive("steps")) activeFields.push(v.steps, v.cals);
+      if (isModuleActive("heart")) activeFields.push(v.rhr, v.hrv);
+      if (isModuleActive("vitals")) activeFields.push(v.spo2, v.stress, v.temp);
+      return activeFields.some(val => val !== null && val !== undefined && !Number.isNaN(val));
+    }
+
+    function hasAnyLoggedData(key) {
+      return hasActiveLoggedVitals(key) || workouts.some(w => w.date === key);
+    }
+
+    function calcRecovery(key) {
+      if (!hasAnyLoggedData(key)) {
+        return { score: 0, hasData: false };
+      }
+
+      const v = vitalsByDay[key] || {};
+      const strain = calcDayStrain(key);
+      let score = 70;
+
+      if (isModuleActive("sleep") && v.sleepHours !== null && v.sleepHours !== undefined) {
+        const sleepRatio = Math.min(1, v.sleepHours / 8);
+        const effFactor = v.sleepEff ? (v.sleepEff / 100) : 0.85;
+        score += (sleepRatio * effFactor - 0.72) * 55;
+      }
+      if (isModuleActive("heart") && v.hrv) {
+        score += Math.max(-18, Math.min(18, (v.hrv - 50) * 0.45));
+      }
+      if (isModuleActive("heart") && v.rhr) {
+        score += Math.max(-15, Math.min(15, (65 - v.rhr) * 0.8));
+      }
+      if (isModuleActive("vitals") && v.stress) {
+        score += (40 - v.stress) * 0.25;
+      }
+      if (isModuleActive("vitals") && v.spo2 && v.spo2 < 95) {
+        score -= (95 - v.spo2) * 4;
+      }
+
+      score -= strain * 1.4;
+      return { score: Math.max(5, Math.min(100, Math.round(score))), hasData: true };
+    }
+
+    function updateSmartTimer() {
+      const recObj = calcRecovery(selectedDate);
+      const rec = recObj.score;
+      const rpe = Number(document.getElementById("rpeInput").value);
+      const lastWorkout = workouts.find(w => w.date === selectedDate);
+      const hr = lastWorkout?.hr || Number(document.getElementById("wHrInput").value) || 0;
+
+      let secs = 45 + (rpe * 12);
+      if (recObj.hasData) {
+        if (rec < 45) secs += 45;
+        else if (rec < 67) secs += 20;
+      }
+      if (hr >= 165) secs += 30;
+      else if (hr >= 145) secs += 15;
+
+      timerSeconds = Math.round(secs / 5) * 5;
+      document.getElementById("timerDisplay").textContent = fmtTime(timerSeconds);
+      document.getElementById("timerHint").textContent = `Rec ${rec}% • RPE ${rpe}` + (hr ? ` • ${hr} bpm` : "");
+    }
+
+    function stopTimer() {
+      clearInterval(timerInterval);
+      timerInterval = null;
+      document.getElementById("timerToggleBtn").textContent = "Start";
+    }
+
+    function toggleTimer() {
+      if (timerInterval) { stopTimer(); return; }
+      if (timerSeconds <= 0) updateSmartTimer();
+      document.getElementById("timerToggleBtn").textContent = "Pause";
+      timerInterval = setInterval(() => {
+        timerSeconds = Math.max(0, timerSeconds - 1);
+        document.getElementById("timerDisplay").textContent = fmtTime(timerSeconds);
+        if (timerSeconds === 0) {
+          stopTimer();
+          document.getElementById("timerHint").textContent = "Rest complete!";
+        }
+      }, 1000);
+    }
+
+    function addWorkout() {
+      const sport = document.getElementById("sportSelect").value;
+      const duration = Number(document.getElementById("durationInput").value);
+      const rpe = Number(document.getElementById("rpeInput").value);
+      const hrVal = document.getElementById("wHrInput").value;
+      const hr = hrVal ? Number(hrVal) : null;
+
+      let rawStrain = (duration * rpe) / 38;
+      if (hr) rawStrain *= (0.75 + Math.min(0.6, (hr - 90) / 150));
+      const strain = Math.min(21, Number(rawStrain.toFixed(1)));
+
+      workouts.unshift({
+        id: Date.now(),
+        date: selectedDate,
+        time: new Date().toLocaleTimeString([], { hour:"2-digit", minute:"2-digit" }),
+        sport, duration, rpe, hr, strain
+      });
+      localStorage.setItem(WORKOUTS_KEY, JSON.stringify(workouts));
+      renderAll();
+    }
+
+    function deleteWorkout(id) {
+      workouts = workouts.filter(w => w.id !== id);
+      localStorage.setItem(WORKOUTS_KEY, JSON.stringify(workouts));
+      renderAll();
+    }
+
+    function renderModulesUI(v) {
+      MODULE_KEYS.forEach(mod => {
+        const formEl = document.getElementById("mod-form-" + mod);
+        if (formEl) formEl.classList.toggle("hidden", !isModuleActive(mod));
+      });
+
+      const hasHidden = hiddenModules.length > 0;
+      document.getElementById("restoreModulesBtn").classList.toggle("hidden", !hasHidden);
+      document.getElementById("vitalsRestoreBtn").classList.toggle("hidden", !hasHidden);
+
+      const grid = document.getElementById("homeSnapshotGrid");
+      const cards = [];
+
+      if (isModuleActive("sleep")) {
+        const sleepH = v.sleepHours ?? 0;
+        const deepPct = sleepH > 0 && v.deepMin ? Math.round((v.deepMin / (sleepH * 60)) * 100) : 0;
+        const sleepScore = sleepH ? Math.min(100, Math.round((sleepH/8)*65 + (v.sleepEff || 85)*0.35)) : null;
+        cards.push(`
+          <div class="bg-card border border-border rounded-2xl p-3.5">
+            <div class="flex items-center justify-between">
+              <p class="text-gray-400">Sleep Score</p>
+              <button type="button" data-remove-module="sleep" class="text-[10px] text-gray-500 hover:text-crit">Remove</button>
+            </div>
+            <p class="text-xl font-extrabold text-sleep mt-1">${sleepScore ? `${sleepScore}` : "--"}</p>
+            <p class="text-[11px] text-gray-400 mt-0.5">${sleepH ? `${sleepH}h • ${deepPct}% deep` : "No sleep logged"}</p>
+          </div>
+        `);
+      }
+
+      if (isModuleActive("steps")) {
+        const steps = v.steps ?? 0;
+        const dist = (steps * 0.00075).toFixed(1);
+        cards.push(`
+          <div class="bg-card border border-border rounded-2xl p-3.5">
+            <div class="flex items-center justify-between">
+              <p class="text-gray-400">Steps</p>
+              <button type="button" data-remove-module="steps" class="text-[10px] text-gray-500 hover:text-crit">Remove</button>
+            </div>
+            <p class="text-xl font-extrabold text-white mt-1">${steps.toLocaleString()}</p>
+            <p class="text-[11px] text-gray-400 mt-0.5">${dist} km • ${v.cals ?? 0} kcal</p>
+          </div>
+        `);
+      }
+
+      if (isModuleActive("heart")) {
+        cards.push(`
+          <div class="bg-card border border-border rounded-2xl p-3.5">
+            <div class="flex items-center justify-between">
+              <p class="text-gray-400">Resting HR / HRV</p>
+              <button type="button" data-remove-module="heart" class="text-[10px] text-gray-500 hover:text-crit">Remove</button>
+            </div>
+            <p class="text-xl font-extrabold text-crit mt-1">${v.rhr ? `${v.rhr} bpm` : "-- bpm"}</p>
+            <p class="text-[11px] text-gray-400 mt-0.5">HRV: ${v.hrv ?? "--"} ms</p>
+          </div>
+        `);
+      }
+
+      if (isModuleActive("vitals")) {
+        cards.push(`
+          <div class="bg-card border border-border rounded-2xl p-3.5">
+            <div class="flex items-center justify-between">
+              <p class="text-gray-400">SpO2 / Stress / Temp</p>
+              <button type="button" data-remove-module="vitals" class="text-[10px] text-gray-500 hover:text-crit">Remove</button>
+            </div>
+            <p class="text-xl font-extrabold text-strain mt-1">${v.spo2 ? `${v.spo2}%` : "--%"}</p>
+            <p class="text-[11px] text-gray-400 mt-0.5">Stress: ${v.stress ?? "--"} • ${v.temp ?? "--"}°C</p>
+          </div>
+        `);
+      }
+
+      const waterTotal = getWaterTotal(selectedDate);
+      const waterPct = Math.min(100, Math.round((waterTotal / waterGoal) * 100));
+      cards.push(`
+        <button type="button" onclick="switchTab('hydration')" class="col-span-2 bg-card border border-border hover:border-water rounded-2xl p-3.5 text-left transition">
+          <div class="flex items-center justify-between">
+            <p class="text-gray-400">Hydration</p>
+            <span class="text-[10px] font-semibold text-water">Tap to log +</span>
+          </div>
+          <div class="flex items-baseline justify-between mt-1">
+            <p class="text-xl font-extrabold text-water tabular-nums">${waterTotal.toLocaleString()} <span class="text-xs font-semibold text-gray-400">/ ${waterGoal.toLocaleString()} ml</span></p>
+            <span class="text-xs font-bold ${waterTotal >= waterGoal ? 'text-peak' : 'text-gray-300'}">${waterPct}%</span>
+          </div>
+          <div class="w-full h-1.5 bg-bg rounded-full overflow-hidden mt-2">
+            <div class="h-full ${waterTotal >= waterGoal ? 'bg-peak' : 'bg-water'} transition-all duration-500" style="width:${waterPct}%"></div>
+          </div>
+        </button>
+      `);
+
+      grid.innerHTML = cards.join("");
+
+      grid.querySelectorAll("[data-remove-module]").forEach(btn => {
+        btn.addEventListener("click", () => removeModule(btn.dataset.removeModule));
+      });
+    }
+
+    function renderCalendar() {
+      const monthDate = new Date(calYear, calMonth, 1);
+      document.getElementById("calMonthTitle").textContent = monthDate.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+
+      const firstDayIdx = monthDate.getDay();
+      const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+      const grid = document.getElementById("calendarGrid");
+      let html = "";
+
+      for (let i = 0; i < firstDayIdx; i++) {
+        html += `<div class="h-11 rounded-xl bg-transparent"></div>`;
+      }
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const k = dayKey(new Date(calYear, calMonth, d));
+        const isSelected = k === selectedDate;
+        const logged = hasActiveLoggedVitals(k);
+        const rec = calcRecovery(k);
+        const dotColor = !logged ? "bg-gray-600" : (rec.score >= 67 ? "bg-peak" : rec.score >= 40 ? "bg-mod" : "bg-crit");
+        const borderClass = isSelected ? "border-peak bg-peak/10 text-white font-bold" : "border-border bg-bg text-gray-200";
+
+        html += `
+          <button type="button" onclick="setSelectedDate('${k}')" class="h-11 rounded-xl border ${borderClass} flex flex-col items-center justify-center gap-1 text-xs">
+            <span>${d}</span>
+            <span class="w-1.5 h-1.5 rounded-full ${dotColor}"></span>
+          </button>
+        `;
+      }
+
+      grid.innerHTML = html;
+
+      const dateLabel = formatDisplayDate(selectedDate);
+      const v = vitalsByDay[selectedDate] || {};
+      const waterTotal = getWaterTotal(selectedDate);
+      const logged = hasActiveLoggedVitals(selectedDate);
+      document.getElementById("calSelectedTitle").textContent = dateLabel;
+      document.getElementById("calSelectedStatus").textContent = logged
+        ? "Vitals logged for this day"
+        : "No vitals logged yet for this day";
+      document.getElementById("calActionBtn").textContent = logged ? "Edit Vitals" : "Log Vitals";
+
+      document.getElementById("calVitalsPreview").innerHTML = `
+        <div class="bg-bg border border-border rounded-xl p-2.5">
+          <p class="text-[10px] text-gray-400">Sleep</p>
+          <p class="font-bold text-sleep mt-0.5">${v.sleepHours ? `${v.sleepHours}h` : "--"}</p>
+        </div>
+        <div class="bg-bg border border-border rounded-xl p-2.5">
+          <p class="text-[10px] text-gray-400">Steps</p>
+          <p class="font-bold text-white mt-0.5">${v.steps ? v.steps.toLocaleString() : "--"}</p>
+        </div>
+        <div class="bg-bg border border-border rounded-xl p-2.5">
+          <p class="text-[10px] text-gray-400">RHR / HRV</p>
+          <p class="font-bold text-crit mt-0.5">${v.rhr ? `${v.rhr} bpm` : "--"} / ${v.hrv ? `${v.hrv}ms` : "--"}</p>
+        </div>
+        <div class="bg-bg border border-border rounded-xl p-2.5">
+          <p class="text-[10px] text-gray-400">Hydration</p>
+          <p class="font-bold text-water mt-0.5">${waterTotal.toLocaleString()} ml</p>
+        </div>
+      `;
+    }
+
+    function renderAll() {
+      const dateLabel = formatDisplayDate(selectedDate);
+      const v = vitalsByDay[selectedDate] || {};
+      const strain = calcDayStrain(selectedDate);
+      const recObj = calcRecovery(selectedDate);
+      const rec = recObj.score;
+      const loggedVitals = hasActiveLoggedVitals(selectedDate);
+
+      document.getElementById("vitalsFormTitle").textContent = `Log Pebble Data — ${dateLabel}`;
+      document.getElementById("vitalsFormSubtitle").textContent = loggedVitals
+        ? "Saved vitals loaded for this date. Edit and save to update."
+        : "No vitals logged for this date yet. Enter values below to log.";
+      document.getElementById("workoutListTitle").textContent = `Activities (${dateLabel})`;
+
+      document.getElementById("strainScore").textContent = strain.toFixed(1);
+      document.getElementById("strainRing").style.strokeDashoffset = CIRC * (1 - strain / 21);
+
+      document.getElementById("recoveryScore").textContent = rec + "%";
+      document.getElementById("recoveryRing").style.strokeDashoffset = CIRC * (1 - rec / 100);
+
+      let col = "#9ca3af", lbl = "Unlogged";
+      if (recObj.hasData) {
+        col = "#10b981"; lbl = "Peak";
+        if (rec < 35) { col = "#ef4444"; lbl = "Low"; }
+        else if (rec < 67) { col = "#f59e0b"; lbl = "Moderate"; }
+      }
+      document.getElementById("recoveryRing").style.stroke = col;
+      const rl = document.getElementById("recoveryLabel");
+      rl.textContent = lbl; rl.style.color = col;
+
+      const wb = document.getElementById("warningBanner");
+      if (recObj.hasData && (rec < 40 || strain >= 16)) {
+        wb.classList.remove("hidden");
+        document.getElementById("warningText").textContent =
+          rec < 40 ? `Recovery is low (${rec}%) on ${dateLabel}. Prioritize sleep, hydration, and light movement.` :
+                     `Strain is high (${strain.toFixed(1)}) on ${dateLabel}. Extra rest time is added to your timer.`;
+      } else {
+        wb.classList.add("hidden");
+      }
+
+      renderModulesUI(v);
+
+      document.getElementById("readinessNote").textContent = recObj.hasData
+        ? (rec >= 67 ? `Strong recovery on ${dateLabel} — ready for higher-intensity training.` :
+           rec >= 40 ? `Moderate readiness on ${dateLabel} — balance hard sets with longer rests.` :
+                       `Low readiness on ${dateLabel} — focus on mobility, hydration, and rest.`)
+        : `No vitals or workouts logged for ${dateLabel} — Recovery and Strain are at 0%.`;
+
+      const dayWorkouts = workouts.filter(w => w.date === selectedDate);
+      const list = document.getElementById("workoutList");
+      list.innerHTML = dayWorkouts.length ? dayWorkouts.map(w => `
+        <div class="flex items-center justify-between bg-bg border border-border rounded-2xl px-3.5 py-2.5">
+          <div>
+            <p class="text-sm font-semibold text-white">${w.sport}</p>
+            <p class="text-[11px] text-gray-400">${w.date} • ${w.duration} min • RPE ${w.rpe}${w.hr ? ` • ${w.hr} bpm` : ""}</p>
+          </div>
+          <div class="flex items-center gap-3">
+            <span class="text-sm font-bold text-strain">${w.strain.toFixed(1)}</span>
+            <button type="button" onclick="deleteWorkout(${w.id})" class="text-xs text-gray-500 hover:text-crit">✕</button>
+          </div>
+        </div>
+      `).join("") : `<p class="text-xs text-gray-500 text-center py-4">No activities logged for ${dateLabel}.</p>`;
+
+      if (!timerInterval) updateSmartTimer();
+      renderHydration();
+      renderCalendar();
+      renderTrends();
+    }
+
+    function renderTrends() {
+      const recEl = document.getElementById("recoveryBars");
+      const strEl = document.getElementById("strainBars");
+      recEl.innerHTML = ""; strEl.innerHTML = "";
+
+      const anchor = parseLocalDate(selectedDate);
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date(anchor);
+        d.setDate(anchor.getDate() - i);
+        const k = dayKey(d);
+        const lbl = d.toLocaleDateString(undefined, { weekday:"short" });
+        const recObj = calcRecovery(k);
+        const r = recObj.score;
+        const s = calcDayStrain(k);
+        const rc = !recObj.hasData ? "#374151" : (r >= 67 ? "#10b981" : r >= 40 ? "#f59e0b" : "#ef4444");
+        const isSelected = k === selectedDate ? "text-peak font-bold" : "text-gray-400";
+
+        recEl.innerHTML += `
+          <button type="button" onclick="setSelectedDate('${k}')" class="flex-1 flex flex-col items-center gap-1 h-full justify-end">
+            <div class="w-full rounded-t-md" style="height:${recObj.hasData ? Math.max(8,r) : 3}%; background:${rc};"></div>
+            <span class="text-[10px] ${isSelected}">${lbl}</span>
+          </button>`;
+        strEl.innerHTML += `
+          <button type="button" onclick="setSelectedDate('${k}')" class="flex-1 flex flex-col items-center gap-1 h-full justify-end">
+            <div class="w-full rounded-t-md bg-strain" style="height:${s > 0 ? Math.max(6,(s/21)*100) : 3}%;"></div>
+            <span class="text-[10px] ${isSelected}">${lbl}</span>
+          </button>`;
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
